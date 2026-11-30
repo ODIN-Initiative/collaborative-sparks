@@ -67,6 +67,7 @@ PROJECT = """query($org:String!,$num:Int!,$endCursor:String){ organization(login
     end:fieldValueByName(name:"End date"){... on ProjectV2ItemFieldDateValue{date}}
     status:fieldValueByName(name:"Status"){... on ProjectV2ItemFieldSingleSelectValue{name}}
     role:fieldValueByName(name:"Role"){... on ProjectV2ItemFieldSingleSelectValue{name}}
+    priority:fieldValueByName(name:"Priority"){... on ProjectV2ItemFieldSingleSelectValue{name}}
     content{ ... on Issue{number title url state updatedAt repository{nameWithOwner} assignees(first:10){nodes{login}}}
              ... on PullRequest{number title url state updatedAt repository{nameWithOwner} assignees(first:10){nodes{login}}}
              ... on DraftIssue{title updatedAt assignees(first:10){nodes{login}}} } } } } } }"""
@@ -254,8 +255,8 @@ def main():
                  "text": re.sub(r"\s+", " ", c["body"])[:600]} for c in others_after[-5:]],
         })
 
-    # The Garden project: dates and quiet work.
-    due = []
+    # The Garden project: dates and quiet work, then what to pick up next.
+    due, next_mine, next_open, orphans = [], [], [], []
     proj = cfg.get("project")
     if proj:
         out = gh(["api", "graphql", "--paginate", "-f", f"org={proj['org']}", "-F", f"num={proj['number']}",
@@ -265,12 +266,22 @@ def main():
             c = it.get("content") or {}
             who = {x["login"] for x in (c.get("assignees") or {}).get("nodes", [])}
             status = (it.get("status") or {}).get("name") or ""
-            if me not in who or status.lower().startswith("done") or c.get("state") in ("CLOSED", "MERGED"):
+            if status.lower().startswith("done") or c.get("state") in ("CLOSED", "MERGED"):
                 continue
             end = (it.get("end") or {}).get("date")
             ref = f"{c['repository']['nameWithOwner']}#{c['number']}" if c.get("number") else "draft item"
             row = {"key": ref, "title": c.get("title", ""), "url": c.get("url", ""), "status": status,
-                   "role": (it.get("role") or {}).get("name") or "", "end": end or ""}
+                   "role": (it.get("role") or {}).get("name") or "", "end": end or "",
+                   "priority": (it.get("priority") or {}).get("name") or "", "_pos": len(next_open) + len(orphans)}
+            active = status.lower().startswith(("backlog", "in progress"))
+            if me not in who:
+                if not who and status.lower().startswith("backlog"):
+                    next_open.append(row)
+                elif not who and status.lower().startswith("in progress"):
+                    orphans.append(row)
+                continue
+            if active:
+                next_mine.append(row)
             if end and dt.date.fromisoformat(end) <= horizon:
                 row["why"] = f"End date {end} ({(dt.date.fromisoformat(end) - today).days:+d} days)"
                 due.append(row)
@@ -278,6 +289,10 @@ def main():
                 row["why"] = f"In progress, quiet since {(c.get('updatedAt') or '')[:10]}"
                 due.append(row)
         due.sort(key=lambda r: r["end"] or "9999")
+        rank = lambda r: (r["priority"] or "P9", r["end"] or "9999", r["_pos"])
+        dkeys = {r["key"] for r in due} | {c["key"] for c in cands}
+        next_mine = sorted((r for r in next_mine if r["key"] not in dkeys), key=rank)
+        next_open = sorted(next_open, key=rank)[:5]
 
     weight = {"consent round awaiting you": 6, "review requested": 5, "assigned to you": 3, "new PR": 2, "new issue": 2}
     for c in cands:
@@ -287,7 +302,9 @@ def main():
     cands.sort(key=lambda c: -c.pop("_w"))
 
     if a.json:
-        print(json.dumps({"login": me, "since": since, "horizon": str(horizon), "candidates": cands, "due": due}, indent=1))
+        print(json.dumps({"login": me, "since": since, "horizon": str(horizon), "candidates": cands, "due": due,
+                          "next_mine": next_mine, "next_unclaimed": next_open,
+                          "in_progress_unassigned": len(orphans)}, indent=1))
         return
     print(f"# Collaborative Sparks inbox for @{me} since {since} (coming due = by {horizon})\n")
     print(f"## Inbox: {len(cands)} candidates\n")
@@ -300,6 +317,17 @@ def main():
     print(f"## Due or quiet on the Garden project: {len(due)}\n")
     for r in due:
         print(f"- {r['key']} {r['title']} · {r['why']} · Status: {r['status'] or '—'} · Role: {r['role'] or '—'} · {r['url']}")
+    if proj:
+        print(f"\n## Next up: yours on the Garden (Backlog or In progress), by Priority then End date: {len(next_mine)}\n")
+        for r in next_mine:
+            print(f"- {r['key']} {r['title']} · {r['status']} · Priority: {r['priority'] or 'unset'} · End: {r['end'] or '—'} · {r['url']}")
+        print(f"\n## Next up: unclaimed in Backlog (prioritized), top {len(next_open)}\n")
+        for r in next_open:
+            print(f"- {r['key']} {r['title']} · Priority: {r['priority'] or 'unset'} · {r['url']}")
+        unset = sum(1 for r in next_mine + next_open if not r["priority"])
+        if orphans or unset:
+            print(f"\nHygiene: {len(orphans)} Garden items are In progress with no assignee; "
+                  f"{unset} of the items above have no Priority.")
 
 
 if __name__ == "__main__":

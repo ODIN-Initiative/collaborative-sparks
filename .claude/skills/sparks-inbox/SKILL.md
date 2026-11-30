@@ -1,12 +1,12 @@
 ---
 name: sparks-inbox
-description: "The Collaborative Sparks inbox for any member: collects everything in the CS repo and the Collaborative Sparks Garden project that needs you (issues and PRs assigned to you, review requests, @-mentions and plain-name mentions you haven't answered, open consent rounds, pull requests waiting for your consent, new issues and comments since your last run, and Garden items due, coming due or gone quiet), drops the noise, ranks the rest, shows the queue, then works through it one item at a time with the facts, options and a recommendation, and acts only on your decision. Use for 'what needs me in Collaborative Sparks', 'sparks inbox', 'CS inbox', 'process the inbox', 'triage Collaborative Sparks', or /sparks-inbox."
+description: "The Collaborative Sparks inbox for any member: collects everything in the CS repo and the Collaborative Sparks Garden project that needs you (issues and PRs assigned to you, review requests, @-mentions and plain-name mentions you haven't answered, open consent rounds, pull requests waiting for your consent, new issues and comments since your last run, Garden items due, coming due or gone quiet, and what to pick up next), drops the noise, ranks the rest, shows the queue, then works through it one item at a time with the facts, options and a recommendation, and acts only on your decision. Use for 'what needs me in Collaborative Sparks', 'sparks inbox', 'CS inbox', 'process the inbox', 'triage Collaborative Sparks', 'what should I work on next in Collaborative Sparks', or /sparks-inbox."
 argument-hint: "[since YYYY-MM-DD] [--days N]"
 ---
 
 # `/sparks-inbox`: the Collaborative Sparks inbox
 
-**Status, 2026-11-30: v0.1.** Modelled on the Andamio Admin Team's `/admin-inbox`. Built so that any Collaborative Sparks member can run it from a clone of this repo.
+**Status, 2026-11-30: v0.1.** Modelled on the Andamio Admin Team's `/admin-inbox`. Built so that any Collaborative Sparks member can run it from a clone of this repo. First time on a machine: follow [`SETUP.md`](SETUP.md).
 
 <purpose>
 
@@ -75,6 +75,11 @@ The script is read-only. It reads the repos in `members.json`, your GitHub notif
 
 **Due or quiet on the Garden project:** your items that aren't Done, with an **End date** on or before today + `--days`, or **In progress** with no activity for 21 days. An item that is also in the inbox is presented once, as the inbox item.
 
+**Next up** (after the inbox and the due items, so the run ends with what to pick up):
+- **yours:** your Garden items in Backlog (prioritized) or In progress, not already in the inbox or the due list, sorted by Priority (P0, P1, P2, unset), then End date;
+- **unclaimed:** the top five unassigned items in Backlog (prioritized), by Priority, then their order on the board;
+- **hygiene:** a count of In progress items with no assignee, and of listed items with no Priority.
+
 **Over-collection is expected.** A plain-name match can be a different person, or your name in a quote. Read before classing.
 
 ## Step 3: Triage
@@ -105,6 +110,8 @@ Two tables:
 - **Inbox:** number, item (link), what it needs, since when.
 - **Due:** number, item (link), why (End date and days left or overdue, or quiet since), Status.
 
+Then **Next up:** your items, then the unclaimed ones, one line each with Priority and End date, plus the hygiene line.
+
 Below them: one line per FYI item, each with links to its new comments (author, UTC time), and a count of the Noise dropped. Then go straight to item 1.
 
 ## Step 5: One item at a time
@@ -130,6 +137,8 @@ Then stop and wait.
 - **Re-plan it** with a new End date, saying what changed or what it waits on.
 - **Hand it back:** unassign yourself, with a comment so the item isn't orphaned.
 - **Put it On Hold.**
+
+**Next up** comes last, after the inbox and due items. Don't walk it item by item. Ask once: "Which one do you want to pick up?" Recommend one with a reason (Priority, what it unblocks, what's already in motion). If the member picks an unclaimed item, offer to assign them, move it to In progress and set an End date, with their OK. If the hygiene line shows unset Priorities, offer to take setting them to the next sync with the other members, rather than setting them alone: priority is a shared decision.
 
 **When the member decides:**
 1. **Do it.** That means posting the approved comment or review (`gh issue comment`, `gh pr review --approve | --request-changes | --comment`), setting the Garden fields, or doing the work on a branch and opening a PR. Every PR that changes the repo follows the agreement: open it, request the members' review, and never self-merge without consent.
@@ -168,6 +177,7 @@ To cover a new repo, such as the website once it moves to its own repository (ag
 
 ## Notes
 
+- **Next up is only as good as the Garden.** It reads Status, Assignees, Priority and End date. While those are mostly empty, "unclaimed" falls back to board order.
 - The collector needs `gh` logged in with read access to the repos and the ODIN-Initiative project. Run `gh auth refresh -s read:project` if the Garden section warns.
 - To run it from anywhere, symlink the folder into `~/.claude/skills/sparks-inbox` and run the script by its full path from a clone.
 
