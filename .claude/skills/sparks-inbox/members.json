@@ -1,0 +1,19 @@
+{
+  "_comment": "Who the inbox treats as a Collaborative Sparks member, and the plain names each goes by, so a mention without @ still counts. Add yourself through a pull request (SKILL.md, 'Joining').",
+  "repos": [
+    "ODIN-Initiative/collaborative-sparks"
+  ],
+  "project": {
+    "org": "ODIN-Initiative",
+    "number": 5,
+    "title": "Collaborative Sparks Garden"
+  },
+  "members": {
+    "xeeban": {
+      "names": ["Nori"]
+    },
+    "Jeremy-l3": {
+      "names": ["Jeremy"]
+    }
+  }
+}
