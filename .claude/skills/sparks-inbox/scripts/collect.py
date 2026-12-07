@@ -27,6 +27,11 @@ when something new happens on it after that time.
 
 Usage:
   python3 -I .claude/skills/sparks-inbox/scripts/collect.py --since 2026-11-23 [--login xeeban] [--days 7] [--json]
+  python3 -I .claude/skills/sparks-inbox/scripts/collect.py --count [--json]   # one line for other rituals
+
+--count prints only the totals: items that need you (a question, mention, consent round, PR consent
+or review, milestone), Garden items due or quiet, open items assigned to you, and FYI-only items.
+With --json it prints them as one JSON object, with the keys of the items that need you.
 """
 import argparse
 import datetime as dt
@@ -42,6 +47,9 @@ STATE = os.path.expanduser("~/.local/state/collaborative-sparks")
 BOTS = re.compile(r"github-actions|\[bot\]$|copilot|coderabbit|dependabot|vercel|netlify", re.I)
 CONSENT_ROUND = re.compile(r"consent round|\bconsent\b.{0,40}\bconcern\b.{0,40}\bobjection|reply with \*?consent", re.I | re.S)
 QUIET_DAYS = 21
+# Signals that ask something of you (used by --count); the rest are FYI.
+ACTION = ("review requested", "@-mentions you", "names you", "consent round awaiting you",
+          "PR needs your consent", "new review or comment on your PR", "milestone")
 
 FIELDS = """
       ... on Issue{ __typename number title url state createdAt updatedAt body
@@ -133,6 +141,7 @@ def main():
     ap.add_argument("--login", help="GitHub login of the runner (default: gh api user)")
     ap.add_argument("--days", type=int, default=7, help="how far ahead counts as coming due (default 7)")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--count", action="store_true", help="print only the totals (one line; JSON with --json)")
     a = ap.parse_args()
 
     cfg = json.load(open(CONFIG))
@@ -301,6 +310,17 @@ def main():
                       for s in c["signals"])
     cands.sort(key=lambda c: -c.pop("_w"))
 
+    if a.count:
+        needs = [c["key"] for c in cands if any(s.startswith(ACTION) for s in c["signals"])]
+        assigned = sum(1 for c in cands if "assigned to you" in c["signals"] and c["key"] not in needs)
+        fyi = len(cands) - len(needs) - assigned
+        if a.json:
+            print(json.dumps({"login": me, "since": since, "needs_you": len(needs), "due": len(due),
+                              "assigned": assigned, "fyi": fyi, "needs_you_items": needs}))
+        else:
+            print(f"needs you {len(needs)} · due {len(due)} · assigned {assigned} · fyi {fyi}"
+                  + (f" · {', '.join(needs)}" if needs else ""))
+        return
     if a.json:
         print(json.dumps({"login": me, "since": since, "horizon": str(horizon), "candidates": cands, "due": due,
                           "next_mine": next_mine, "next_unclaimed": next_open,

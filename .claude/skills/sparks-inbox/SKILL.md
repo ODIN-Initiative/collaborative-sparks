@@ -177,6 +177,8 @@ To cover a new repo, such as the website once it moves to its own repository (ag
 
 ## Notes
 
+- **Count mode, for other rituals** (a morning check, a status line): `collect.py --count` prints one line, `needs you N · due N · assigned N · fyi N`, followed by the keys of the items that need you. `--count --json` prints the same as one JSON object. "Needs you" means a review request, an @- or name mention after your last word, an open consent round, a PR waiting for your consent, a new review on your PR, or a milestone coming due. Count mode is read-only and doesn't move the last-run time, so the full run still sees everything. When the count says something needs you, run `/sparks-inbox`.
+
 - **Next up is only as good as the Garden.** It reads Status, Assignees, Priority and End date. While those are mostly empty, "unclaimed" falls back to board order.
 - The collector needs `gh` logged in with read access to the repos and the ODIN-Initiative project. Run `gh auth refresh -s read:project` if the Garden section warns.
 - To run it from anywhere, symlink the folder into `~/.claude/skills/sparks-inbox` and run the script by its full path from a clone.
